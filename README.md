@@ -2,6 +2,8 @@
 
 A single-file, interactive Windows Terminal utility ([winsyscli.bat](winsyscli.bat)) built around `winget` (Windows Package Manager) and native Windows tools. It pairs a live hardware and OS dashboard with safe, hassle-free software updates, package discovery, and supporting maintenance utilities.
 
+![WinSysCLI Main Menu](assets/main-menu.jpg)
+
 ---
 
 ## Key Features
