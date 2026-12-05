@@ -42,7 +42,14 @@ WinSysCLI is a **single portable `.bat` file**—no installer or Git setup is ne
 ### Option 2: One-Line PowerShell Download
 Open **PowerShell** or **Windows Terminal** and run:
 ```powershell
-Invoke-WebRequest -Uri "https://raw.githubusercontent.com/grindrunner/WinSysCLI/main/winsyscli.bat" -OutFile "$env:USERPROFILE\Downloads\winsyscli.bat"; & "$env:USERPROFILE\Downloads\winsyscli.bat"
+Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/grindrunner/WinSysCLI/main/winsyscli.bat" -OutFile "$env:USERPROFILE\Downloads\winsyscli.bat"; if ($?) { & "$env:USERPROFILE\Downloads\winsyscli.bat" }
+```
+
+### Option 3: Clone with Git (For Developers)
+```powershell
+git clone https://github.com/grindrunner/WinSysCLI.git
+cd WinSysCLI
+.\winsyscli.bat
 ```
 
 ### Tips
