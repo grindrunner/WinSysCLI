@@ -16,9 +16,12 @@ A single-file, interactive Windows Terminal utility ([winsyscli.bat](winsyscli.b
 * **Optional Extras:** Includes on-demand Microsoft Store CLI updates and a one-click Winget download speed optimizer (`WinINet`).
 
 ### Live System Information Dashboard
-On startup, WinSysCLI displays a clean summary of your system:
-* **Status:** Host name, active user, Administrator state, internet status, IP address, and Winget download mode.
-* **Hardware and OS:** Windows edition/build (with pending reboot detection), CPU, RAM (with rated vs. overclocked speed detection), GPU/VRAM and ReBAR status, graphics driver, motherboard and BIOS, system disk space, and display resolution/HDR/mouse acceleration status.
+Most Windows users have to dig through Settings, BIOS menus, or install third-party utilities just to see their exact hardware specs. On startup, WinSysCLI immediately gives you a clear, at-a-glance breakdown:
+* **CPU Specifications:** Full processor model name along with physical core and logical thread counts.
+* **Motherboard and BIOS:** Exact motherboard vendor, model name, and current BIOS version (helpful before updating firmware or checking compatibility).
+* **Memory (RAM) Details:** Total capacity, DDR generation, manufacturer, and exact module part number—plus decoded **factory-rated speed** vs. **actual running speed** (automatically flagging active XMP/overclocking with `[OC]`).
+* **Graphics, Storage, and Display:** GPU model and VRAM, Resizable BAR (`ReBAR`) status, graphics driver version/date, system drive free space, and display resolution/refresh rate with `HDR` and `Mouse Accel` status.
+* **System and Network Status:** Windows edition and build (with `[Reboot Pending]` alerts), host name, active user, Administrator state, internet status, IP address, and Winget download mode.
 
 ### Software Inventory and Search
 * **Installed Software:** Browse installed apps with their real Package IDs, filter out Windows system runtimes, copy IDs, uninstall apps, or open an interactive grid view.
