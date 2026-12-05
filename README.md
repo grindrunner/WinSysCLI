@@ -29,12 +29,26 @@ On startup, WinSysCLI displays a clean summary of your system:
 
 ---
 
-## Quick Start
+## Download and Run (No Git Required)
 
-1. Download [winsyscli.bat](winsyscli.bat) to your Windows PC.
-2. Double-click `winsyscli.bat` (or run it in Windows Terminal).
-   * Running as a **standard user** is recommended for everyday Winget updates.
-   * Use the built-in UAC option whenever you want to elevate for system-wide repairs.
+WinSysCLI is a **single portable `.bat` file**—no installer or Git setup is needed, and it works out of the box on a standard Windows 10 or Windows 11 PC.
+
+### Option 1: Download from Your Browser (Easiest)
+1. Open [winsyscli.bat](https://github.com/grindrunner/WinSysCLI/blob/main/winsyscli.bat) on GitHub.
+2. Click the **Download raw file** button (the download arrow icon in the top-right corner of the file viewer) and save it to a folder such as `Downloads` or `C:\Tools\WinSysCLI\`.
+3. Double-click `winsyscli.bat` to run it.
+   * *If Windows SmartScreen shows **"Windows protected your PC"**, click **More info** and then **Run anyway** (this is normal for newly downloaded `.bat` scripts).*
+
+### Option 2: One-Line PowerShell Download
+Open **PowerShell** or **Windows Terminal** and run:
+```powershell
+Invoke-WebRequest -Uri "https://raw.githubusercontent.com/grindrunner/WinSysCLI/main/winsyscli.bat" -OutFile "$env:USERPROFILE\Downloads\winsyscli.bat"; & "$env:USERPROFILE\Downloads\winsyscli.bat"
+```
+
+### Tips
+* **Standard User vs. Administrator:** Running normally (without Administrator) is recommended for everyday Winget updates to protect user-scoped apps. Press **`[E]`** inside the Main Menu whenever you need Administrator rights for system repairs.
+* **Activity Log:** WinSysCLI saves a local log (`%COMPUTERNAME%_update_log.txt`) in the same folder as `winsyscli.bat`.
+* **Winget:** Included on modern Windows 10/11 PCs; if missing on a fresh install, WinSysCLI detects it and helps install it.
 
 ---
 
