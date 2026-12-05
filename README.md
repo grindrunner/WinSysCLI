@@ -46,6 +46,11 @@ Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/grind
 ```
 
 ### Option 3: Clone with Git (For Developers)
+Git is **not** preinstalled on a standard Windows PC. If you don't have Git yet, install it first with Winget (then open a new terminal window):
+```powershell
+winget install --id Git.Git -e --source winget
+```
+Then clone and run:
 ```powershell
 git clone https://github.com/grindrunner/WinSysCLI.git
 cd WinSysCLI
