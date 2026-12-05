@@ -15,6 +15,8 @@ A single-file, interactive Windows Terminal utility ([winsyscli.bat](winsyscli.b
 * **User-Scope Protection:** Protects per-user installations by running safely without elevation by default and clearly flagging packages that require UAC.
 * **Optional Extras:** Includes on-demand Microsoft Store CLI updates and a one-click Winget download speed optimizer (`WinINet`).
 
+![WinSysCLI Available Software Updates](assets/software-updates.jpg)
+
 ### Live System Information Dashboard
 Most Windows users have to dig through Settings, BIOS menus, or install third-party utilities just to see their exact hardware specs. On startup, WinSysCLI immediately gives you a clear, at-a-glance breakdown:
 * **CPU Specifications:** Full processor model name along with physical core and logical thread counts.
