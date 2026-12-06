@@ -3382,7 +3382,26 @@ if ($action -eq 'sysinfo') {
     try { $Board = Get-CimInstance Win32_BaseBoard -ErrorAction SilentlyContinue } catch {}
     try { $BIOS = Get-CimInstance Win32_BIOS -ErrorAction SilentlyContinue } catch {}
     
-    $GPU = Get-ItemProperty 'HKLM:\SYSTEM\ControlSet001\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\*' -ErrorAction SilentlyContinue | Where-Object {$_.'HardwareInformation.qwMemorySize' -gt 0} | Sort-Object 'HardwareInformation.qwMemorySize' -Descending | Select-Object -First 1
+    $gpuCandidates = @()
+    try {
+        Get-ChildItem 'HKLM:\SYSTEM\ControlSet001\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}' -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match '^\d{4}$' } | ForEach-Object {
+            try {
+                $props = Get-ItemProperty $_.PSPath -ErrorAction Stop
+                if ($props -and $props.DriverDesc -and $props.DriverDesc -notmatch 'Microsoft Basic Display|Remote|RDP|Virtual') {
+                    $vramBytes = 0
+                    if ($props.'HardwareInformation.qwMemorySize' -gt 0) { $vramBytes = [int64]$props.'HardwareInformation.qwMemorySize' }
+                    elseif ($props.'HardwareInformation.MemorySize') {
+                        $ms = $props.'HardwareInformation.MemorySize'
+                        if ($ms -is [byte[]] -and $ms.Length -ge 4) { $vramBytes = [int64][BitConverter]::ToUInt32($ms, 0) }
+                        elseif ($ms -is [int] -or $ms -is [int64] -or $ms -is [uint32]) { $vramBytes = [int64]$ms }
+                    }
+                    $gpuCandidates += [PSCustomObject]@{ Props = $props; Vram = $vramBytes }
+                }
+            } catch {}
+        }
+    } catch {}
+    $bestGpu = $gpuCandidates | Sort-Object Vram -Descending | Select-Object -First 1
+    $GPU = if ($bestGpu) { $bestGpu.Props } else { $null }
     $OSVersion = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue).DisplayVersion
     
     $ramAmount = if ($CS) { [math]::Round($CS.TotalPhysicalMemory / 1GB, 2) } else { 'Unknown' }
@@ -3451,8 +3470,11 @@ if ($action -eq 'sysinfo') {
         }
     }
     
-    $gpuVRAM = if ($GPU -and $GPU.'HardwareInformation.qwMemorySize') { [math]::Round($GPU.'HardwareInformation.qwMemorySize'/1GB, 2) } else { 0 }
-    $gpuName = if ($GPU -and $GPU.DriverDesc) { $GPU.DriverDesc } else { 'Unknown' }
+    $Disp = $null
+    try { $Disp = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch 'Microsoft Basic Display|Remote|RDP' } | Select-Object -First 1 } catch {}
+    $vramVal = if ($bestGpu -and $bestGpu.Vram -gt 0) { $bestGpu.Vram } elseif ($Disp -and $Disp.AdapterRAM -gt 0) { [int64]$Disp.AdapterRAM } else { 0 }
+    $gpuVRAM = if ($vramVal -gt 0) { [math]::Round($vramVal / 1GB, 2) } else { 0 }
+    $gpuName = if ($GPU -and $GPU.DriverDesc) { $GPU.DriverDesc } elseif ($Disp -and $Disp.Name) { $Disp.Name } else { 'Unknown' }
     $gpuDriver = 'Unknown'
     if ($GPU -and $GPU.DriverVersion) {
         $rawVer = $GPU.DriverVersion
@@ -3494,6 +3516,9 @@ if ($action -eq 'sysinfo') {
         } else {
             $gpuDriver = "$rawVer (" + $GPU.DriverDate + ")"
         }
+    } elseif ($Disp -and $Disp.DriverVersion) {
+        $dDate = if ($Disp.DriverDate) { try { $Disp.DriverDate.ToString('MM-dd-yyyy') } catch { 'Unknown' } } else { 'Unknown' }
+        $gpuDriver = "$($Disp.DriverVersion) ($dDate)"
     }
     
     $sysDrive = if ($env:SystemDrive) { $env:SystemDrive } else { 'C:' }
@@ -3517,13 +3542,16 @@ if ($action -eq 'sysinfo') {
         }
     } catch {}
     
-    $Disp = $null
-    try { $Disp = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Select-Object -First 1 } catch {}
     $resVal = if ($Disp -and $Disp.CurrentHorizontalResolution -and $Disp.CurrentVerticalResolution) { '' + $Disp.CurrentHorizontalResolution + 'x' + $Disp.CurrentVerticalResolution + ' @ ' + $Disp.CurrentRefreshRate + 'Hz' } else { 'Unknown' }
     
     # Universal HDR Status Detection
     $hdrStatus = 'Not Supported'
-    $monitors = Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers\MonitorDataStore' -ErrorAction SilentlyContinue | ForEach-Object { Get-ItemProperty $_.PSPath }
+    $monitors = @()
+    try {
+        $monitors = Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers\MonitorDataStore' -ErrorAction SilentlyContinue | ForEach-Object {
+            try { Get-ItemProperty $_.PSPath -ErrorAction Stop } catch {}
+        }
+    } catch {}
     if ($monitors) {
         $hasHdr = $monitors | Where-Object { $_.HDREnabled -eq 1 -or $_.AdvancedColorEnabled -eq 1 }
         $supportedHdr = $monitors | Where-Object { $_.HDREnabled -eq 0 -or $_.AdvancedColorEnabled -eq 0 -or $_.AutoColorManagementSupported -eq 1 -or $_.AdvancedColorSupported -eq 1 }
@@ -4010,7 +4038,7 @@ elseif ($action -eq 'heal-appdata-acl') {
 elseif ($action -eq 'outdated') {
     try {
         Write-Host " [1/2] Updating Winget sources..." -ForegroundColor Yellow
-        & $wingetPath source update --accept-source-agreements | Out-Null
+        & $wingetPath source update --accept-source-agreements 2>&1 | Out-Null
         
         # 1. Query user-scoped packages from winget list --scope user
         $userScopeIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
