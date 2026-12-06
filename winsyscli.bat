@@ -4043,7 +4043,7 @@ elseif ($action -eq 'heal-appdata-acl') {
 elseif ($action -eq 'outdated') {
     try {
         Write-Host " [1/2] Updating Winget sources..." -ForegroundColor Yellow
-        & $wingetPath source update --accept-source-agreements 2>$null | Out-Null
+        & $wingetPath source update --name winget --accept-source-agreements 2>$null | Out-Null
         
         # 1. Query user-scoped packages from winget list --scope user
         $userScopeIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
