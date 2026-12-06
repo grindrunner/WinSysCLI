@@ -3351,7 +3351,7 @@ $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIden
 $loggedUser = $null
 try { $loggedUser = (Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue).UserName } catch {}
 if (-not $loggedUser) {
-    $loggedUser = Get-Process -Name explorer -IncludeUserName -ErrorAction SilentlyContinue | Select-Object -ExpandProperty UserName -Unique | Select-Object -First 1
+    try { $loggedUser = Get-Process -Name explorer -IncludeUserName -ErrorAction SilentlyContinue | Select-Object -ExpandProperty UserName -Unique | Select-Object -First 1 } catch {}
 }
 $trueUser = if ($loggedUser) { $loggedUser -replace '.*\\', '' } else { $env:USERNAME }
 
@@ -3365,15 +3365,19 @@ if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
         "$env:ProgramFiles\WindowsApps\Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe\winget.exe"
     )
     foreach ($c in $candidates) {
-        $resolved = Resolve-Path $c -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Path
-        if ($resolved -and (Test-Path $resolved[0])) {
-            $wingetPath = $resolved[0]
-            break
-        }
+        try {
+            $resolved = Resolve-Path $c -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Path
+            if ($resolved -and (Test-Path $resolved[0])) {
+                $wingetPath = $resolved[0]
+                break
+            }
+        } catch {}
     }
 }
 
 if ($action -eq 'sysinfo') {
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'SilentlyContinue'
     $OS = $null; $CPU = $null; $RAM = $null; $CS = $null; $Board = $null; $BIOS = $null
     try { $OS = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue } catch {}
     try { $CPU = Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1 } catch {}
@@ -3694,6 +3698,7 @@ if ($action -eq 'sysinfo') {
     Write-Output ('RebootPending=' + $rebootPending)
     Write-Output ('WingetDownloader=' + $wingetDownloader)
     Write-Output ('TrueUser=' + $trueUser)
+    $ErrorActionPreference = $prevEap
 }
 elseif ($action -eq 'search') {
     try {
@@ -4038,13 +4043,13 @@ elseif ($action -eq 'heal-appdata-acl') {
 elseif ($action -eq 'outdated') {
     try {
         Write-Host " [1/2] Updating Winget sources..." -ForegroundColor Yellow
-        & $wingetPath source update --accept-source-agreements 2>&1 | Out-Null
+        & $wingetPath source update --accept-source-agreements 2>$null | Out-Null
         
         # 1. Query user-scoped packages from winget list --scope user
         $userScopeIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
         $userScopeNames = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
         
-        $userListOut = @(& $wingetPath list --scope user --accept-source-agreements) | ForEach-Object { ($_ -replace '\x1b\[[0-9;]*[a-zA-Z]', '') -split '\r?\n' } | ForEach-Object { $_.TrimEnd() }
+        $userListOut = @(& $wingetPath list --scope user --accept-source-agreements 2>$null) | ForEach-Object { ($_ -replace '\x1b\[[0-9;]*[a-zA-Z]', '') -split '\r?\n' } | ForEach-Object { $_.TrimEnd() }
         $foundHeader = $false
         $idxId = -1
         $idxVersion = -1
@@ -4148,7 +4153,7 @@ elseif ($action -eq 'outdated') {
 
         $pinnedIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
         try {
-            $pinCheckOut = @(& $wingetPath pin list) | ForEach-Object { ($_ -replace '\x1b\[[0-9;]*[a-zA-Z]', '' -replace '.\x08', '' -replace '\x08', '') -split '[\r\n]+' } | ForEach-Object { $_.TrimEnd() }
+            $pinCheckOut = @(& $wingetPath pin list 2>$null) | ForEach-Object { ($_ -replace '\x1b\[[0-9;]*[a-zA-Z]', '' -replace '.\x08', '' -replace '\x08', '') -split '[\r\n]+' } | ForEach-Object { $_.TrimEnd() }
             $fPinHdr = $false
             $seenPinSep = $false
             $pIdxId = -1
@@ -4192,11 +4197,11 @@ elseif ($action -eq 'outdated') {
 
         Write-Host " [2/2] Querying Winget package updates..." -ForegroundColor Yellow
         if ($incUnknown) {
-            $out1 = @(& $wingetPath upgrade --include-unknown --accept-source-agreements --source winget) | ForEach-Object { ($_ -replace '\x1b\[[0-9;]*[a-zA-Z]', '') -split '\r?\n' } | ForEach-Object { $_.TrimEnd() }
-            $out2 = @(& $wingetPath upgrade --include-unknown --accept-source-agreements --source msstore) | ForEach-Object { ($_ -replace '\x1b\[[0-9;]*[a-zA-Z]', '') -split '\r?\n' } | ForEach-Object { $_.TrimEnd() }
+            $out1 = @(& $wingetPath upgrade --include-unknown --accept-source-agreements --source winget 2>$null) | ForEach-Object { ($_ -replace '\x1b\[[0-9;]*[a-zA-Z]', '') -split '\r?\n' } | ForEach-Object { $_.TrimEnd() }
+            $out2 = @(& $wingetPath upgrade --include-unknown --accept-source-agreements --source msstore 2>$null) | ForEach-Object { ($_ -replace '\x1b\[[0-9;]*[a-zA-Z]', '') -split '\r?\n' } | ForEach-Object { $_.TrimEnd() }
         } else {
-            $out1 = @(& $wingetPath upgrade --accept-source-agreements --source winget) | ForEach-Object { ($_ -replace '\x1b\[[0-9;]*[a-zA-Z]', '') -split '\r?\n' } | ForEach-Object { $_.TrimEnd() }
-            $out2 = @(& $wingetPath upgrade --accept-source-agreements --source msstore) | ForEach-Object { ($_ -replace '\x1b\[[0-9;]*[a-zA-Z]', '') -split '\r?\n' } | ForEach-Object { $_.TrimEnd() }
+            $out1 = @(& $wingetPath upgrade --accept-source-agreements --source winget 2>$null) | ForEach-Object { ($_ -replace '\x1b\[[0-9;]*[a-zA-Z]', '') -split '\r?\n' } | ForEach-Object { $_.TrimEnd() }
+            $out2 = @(& $wingetPath upgrade --accept-source-agreements --source msstore 2>$null) | ForEach-Object { ($_ -replace '\x1b\[[0-9;]*[a-zA-Z]', '') -split '\r?\n' } | ForEach-Object { $_.TrimEnd() }
         }
         
         $upgradeList = @()
