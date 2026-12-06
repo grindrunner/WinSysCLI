@@ -71,6 +71,6 @@ cd WinSysCLI
 
 ## Project Info
 
-* **Version:** `6.2`
+* **Version:** `6.3`
 * **Script:** [winsyscli.bat](winsyscli.bat)
-* **Tests and Helpers:** [dev/](dev/) (`python dev/tests/test_labels.py` and `python dev/tests/test_v62.py`)
+* **Tests and Helpers:** [dev/](dev/) (`python dev/tests/test_labels.py` and `python dev/tests/test_v63.py`)

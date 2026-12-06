@@ -12,14 +12,14 @@ set "PATH=%PATH%;%LOCALAPPDATA%\Microsoft\WindowsApps;%USERPROFILE%\AppData\Loca
 :: Script: winsyscli.bat
 :: Description: Windows maintenance tool for system info, package management, and system repair.
 :: Author: Helge Grindbakken
-:: Version: 6.2
+:: Version: 6.3
 :: =============================================================================
 
 :: Log file and environment defaults
 if not defined SystemDrive set "SystemDrive=C:"
 if not defined SystemRoot set "SystemRoot=C:\Windows"
 set "logFile=%~dp0%COMPUTERNAME%_update_log.txt"
-set "appVersion=6.2"
+set "appVersion=6.3"
 title WinSysCLI - Windows Package Updater and System Maintenance Tool v%appVersion%
 set "includeUserScopeAdmin=0"
 set "includeUnknownVer=0"
