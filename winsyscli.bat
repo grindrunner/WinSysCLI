@@ -12,14 +12,14 @@ set "PATH=%PATH%;%LOCALAPPDATA%\Microsoft\WindowsApps;%USERPROFILE%\AppData\Loca
 :: Script: winsyscli.bat
 :: Description: Windows maintenance tool for system info, package management, and system repair.
 :: Author: Helge Grindbakken
-:: Version: 6.3
+:: Version: 6.4
 :: =============================================================================
 
 :: Log file and environment defaults
 if not defined SystemDrive set "SystemDrive=C:"
 if not defined SystemRoot set "SystemRoot=C:\Windows"
 set "logFile=%~dp0%COMPUTERNAME%_update_log.txt"
-set "appVersion=6.3"
+set "appVersion=6.4"
 title WinSysCLI - Windows Package Updater and System Maintenance Tool v%appVersion%
 set "includeUserScopeAdmin=0"
 set "includeUnknownVer=0"
@@ -205,13 +205,13 @@ echo   %GREY%Motherboard      :%RESET% %WHITE%%MoboVendor% %MoboProduct% (%GREY%
 echo   %GREY%System Disk (%SystemDrive%) :%RESET% %WHITE%%DiskSpace%%RESET%
 echo   %GREY%Display Output   :%RESET% %WHITE%%Resolution%%RESET% %GREY%^| HDR:%RESET% %WHITE%!HDRStatus!%RESET% %GREY%^| Mouse Accel:%RESET% !MouseAccelDisplay!
 echo %BLUE%--- %CYAN%::: ACTIONABLE UTILITIES :::%BLUE% -----------------------------------------------%RESET%
-echo   %PURPLE%[1]%RESET% %WHITE%Query Installed Software Inventory%RESET%   %PURPLE%[4]%RESET% %WHITE%System Maintenance and Log Tools%RESET%
+echo   %PURPLE%[1]%RESET% %WHITE%Query Installed Software Inventory%RESET%   %PURPLE%[4]%RESET% %WHITE%Open Windows Update ^(Windows Settings^)%RESET%
 echo   %PURPLE%[2]%RESET% %WHITE%Manage Available Software Updates%RESET%    %PURPLE%[5]%RESET% %RED%System Integrity and Repair Tools%RESET%
-echo   %PURPLE%[3]%RESET% %WHITE%Search and Install Software%RESET%          %PURPLE%[R]%RESET% %WHITE%Refresh System Info and Status%RESET%
+echo   %PURPLE%[3]%RESET% %WHITE%Search and Install Software%RESET%          %PURPLE%[L]%RESET% %WHITE%WinSysCLI Logs and Export Tools%RESET%
 if "!isAdminRaw!"=="No" (
-    echo   %PURPLE%[E]%RESET% %YELLOW%Relaunch as Administrator ^(UAC^)%RESET%      %PURPLE%[0]%RESET% %WHITE%Exit Application ^([ENTER]^)%RESET%
+    echo   %PURPLE%[E]%RESET% %YELLOW%Relaunch as Administrator ^(UAC^)%RESET%      %PURPLE%[R]%RESET% %WHITE%Refresh Info%RESET%   %PURPLE%[0]%RESET% %WHITE%Exit ^([ENTER]^)%RESET%
 ) else (
-    echo   %PURPLE%[0]%RESET% %WHITE%Exit Application ^([ENTER]^)%RESET%
+    echo   %PURPLE%[R]%RESET% %WHITE%Refresh System Info and Status%RESET%       %PURPLE%[0]%RESET% %WHITE%Exit Application ^([ENTER]^)%RESET%
 )
 echo %BLUE%================================================================================%RESET%
 
@@ -222,8 +222,9 @@ if "!choice!"=="0" goto :exitScript
 if "!choice!"=="6" goto :exitScript
 if /i "!choice!"=="R" goto :gatherSystemInfo
 if /i "!choice!"=="E" goto :relaunchAdmin
+if /i "!choice!"=="L" goto :maintenanceMenu
 if "!choice!"=="5" goto :systemRepairMenu
-if "!choice!"=="4" goto :maintenanceMenu
+if "!choice!"=="4" goto :windowsUpdateFlow
 if "!choice!"=="3" goto :searchSoftwareMenu
 if "!choice!"=="2" goto :listOutdated
 if "!choice!"=="1" goto :listInstalledMenu
@@ -292,6 +293,7 @@ if defined tempSysErr del "%tempSysErr%" >nul 2>&1
 if defined tempStore del "%tempStore%" >nul 2>&1
 if defined tempPins del "%tempPins%" >nul 2>&1
 if defined tempMsiDiag del "%tempMsiDiag%" >nul 2>&1
+if defined tempNetStatus del "%tempNetStatus%" >nul 2>&1
 powershell -NoProfile -Command "Start-Sleep -Milliseconds 180" <nul >nul 2>&1
 echo   %GREEN%[OK]%RESET% %GREY%Temporary workspace artifacts cleared.%RESET%
 echo   %CYAN%[*]%RESET% %WHITE%Resetting console title and session state...%RESET%
@@ -1967,14 +1969,13 @@ if "!dlStatus!"=="wininet" set "dlDisplay=%GREEN%WinINet [Fast]%RESET%"
 
 cls
 echo %BLUE%================================================================================%RESET%
-echo   %PURPLE%SYSTEM MAINTENANCE AND LOG TOOLS%RESET%
+echo   %PURPLE%WINSYSCLI LOGS AND EXPORT TOOLS%RESET%
 echo %BLUE%--- %CYAN%::: ACTIONABLE UTILITIES :::%BLUE% -----------------------------------------------%RESET%
 echo   %PURPLE%[1]%RESET% %WHITE%View Active Activity Log%RESET%
 echo   %PURPLE%[2]%RESET% %RED%Purge System Activity Log%RESET%
 echo   %PURPLE%[3]%RESET% %WHITE%Open Application Directory%RESET%
 echo   %PURPLE%[4]%RESET% %WHITE%Optimize Winget Download Speed (Current: !dlDisplay!)%RESET%
 echo   %PURPLE%[5]%RESET% %WHITE%Export or Import Installed Software List (Winget Backup)%RESET%
-echo   %PURPLE%[6]%RESET% %WHITE%Open Windows Update ^(Windows Settings^)%RESET%
 echo   %PURPLE%[0]%RESET% %WHITE%Return to Main Menu (or press [ENTER])%RESET%
 echo.
 echo %BLUE%================================================================================%RESET%
@@ -1983,7 +1984,6 @@ set "choice="
 set /p "choice= Selection: "
 if not defined choice goto :mainMenu
 if "!choice!"=="0" goto :mainMenu
-if "!choice!"=="6" goto :windowsUpdateFlow
 if "!choice!"=="5" goto :backupSoftwareMenu
 if "!choice!"=="4" (
     set "dlReturnLabel=:maintenanceMenu"
@@ -2402,7 +2402,7 @@ echo.
 echo  %CYAN%Opening Windows Update in Windows Settings...%RESET%
 echo %date% %time%: Opened Windows Update settings ^(ms-settings:windowsupdate^) >> "%logFile%"
 start "" ms-settings:windowsupdate
-goto :maintenanceMenu
+goto :mainMenu
 
 :clearLog
 cls
@@ -3050,23 +3050,37 @@ pause
 goto :systemRepairMenu
 
 :networkRepairMenu
+if not "!netStatusLoaded!"=="1" call :getNetworkStatus
 cls
 echo %BLUE%================================================================================%RESET%
 echo   %PURPLE%NETWORK AND CONNECTIVITY RECOVERY%RESET%
+echo %BLUE%--- %CYAN%::: NETWORK STATUS :::%BLUE% -----------------------------------------------------%RESET%
+echo   %GREY%Adapter  :%RESET% %WHITE%!netAdapter!%RESET% ^(!netLink!^)  %GREY%^|%RESET%  %GREY%DHCP:%RESET% !netDhcp!  %GREY%^|%RESET%  %GREY%MAC:%RESET% %WHITE%!netMac!%RESET%
+echo   %GREY%NIC Card :%RESET% %WHITE%!netNicName!%RESET% ^(%GREY%Driver:%RESET% %WHITE%!netNicDriver!%RESET%^)
+echo   %GREY%IPv4     :%RESET% %WHITE%!netIPv4!%RESET%  %GREY%^|%RESET%  %GREY%Gateway:%RESET% %WHITE%!netGwDisplay!%RESET%
+echo   %GREY%DNS      :%RESET% %WHITE%!netDns!%RESET%  %GREY%^|%RESET%  %GREY%Upstream:%RESET% %WHITE%!netUpstream!%RESET%
+echo   %GREY%IPv6     :%RESET% !netIPv6!  %GREY%^|%RESET%  %GREY%Routing:%RESET% !netPrio!
+echo   %GREY%Status   :%RESET% %GREY%Internet:%RESET% !netInet!  %GREY%^|%RESET%  %GREY%DNS:%RESET% !netDnsOk!
 echo %BLUE%--- %CYAN%::: ACTIONABLE RECOVERIES :::%BLUE% ----------------------------------------------%RESET%
 echo   %PURPLE%[1]%RESET% %WHITE%Reset Windows Sockets (Winsock) Catalog%RESET%  %GREY%- Command: %CYAN%netsh winsock reset%RESET%
 echo   %PURPLE%[2]%RESET% %WHITE%Reset TCP/IP Network Stack Settings%RESET%      %GREY%- Command: %CYAN%netsh int ip reset%RESET%
 echo   %PURPLE%[3]%RESET% %WHITE%Clear Domain Name System (DNS) Cache%RESET%     %GREY%- Command: %CYAN%ipconfig /flushdns%RESET%
 echo   %PURPLE%[4]%RESET% %WHITE%Release and Renew Active DHCP Lease%RESET%      %GREY%- Command: %CYAN%ipconfig /renew%RESET%
 echo   %PURPLE%[5]%RESET% %WHITE%Run Cumulative Network Recovery Protocol%RESET% %GREY%- Runs all 4 commands in sequence%RESET%
+echo   %PURPLE%[6]%RESET% %WHITE%Manage IPv4 / IPv6 Routing Priority%RESET%    %GREY%- Fix slow IPv6 download speeds%RESET%
 echo %BLUE%--------------------------------------------------------------------------------%RESET%
-echo   %PURPLE%[0]%RESET% %WHITE%Return to System Repair Menu ^(or press [ENTER]^)%RESET%
+echo   %PURPLE%[R]%RESET% %WHITE%Refresh Network Status%RESET%                 %PURPLE%[0]%RESET% %WHITE%Return to Repair Menu ^([ENTER]^)%RESET%
 echo %BLUE%================================================================================%RESET%
 
 set "choice="
 set /p "choice= Selection: "
 if not defined choice goto :exitNetworkMenu
 if "!choice!"=="0" goto :exitNetworkMenu
+if /i "!choice!"=="R" (
+    set "netStatusLoaded="
+    goto :networkRepairMenu
+)
+if "!choice!"=="6" goto :networkRoutingMenu
 if "!choice!"=="5" goto :runAllNetwork
 if "!choice!"=="4" goto :renewIP
 if "!choice!"=="3" goto :flushDNS
@@ -3075,6 +3089,80 @@ if "!choice!"=="1" goto :winsockReset
 
 goto :networkRepairMenu
 
+:getNetworkStatus
+set "netAdapter=Unknown"
+set "netLink=N/A"
+set "netNicName=Unknown"
+set "netNicDriver=Unknown"
+set "netMac=Unknown"
+set "netDhcp=%GREY%Unknown%RESET%"
+set "netIPv4=None"
+set "netGw=None"
+set "netGwHost="
+set "netGwDisplay=None"
+set "netDns=None"
+set "netUpDns="
+set "netIsp="
+set "netUpstream=Unknown"
+set "netIPv6=%GREY%Unknown%RESET%"
+set "netPrio=%GREY%Unknown%RESET%"
+set "netPrioRaw=Unknown"
+set "netPrioCode=Unknown"
+set "netInet=%RED%Unreachable%RESET%"
+set "netDnsOk=%RED%Failed%RESET%"
+set "tempNetStatus=%temp%\netstatus_%random%.txt"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$text = [System.IO.File]::ReadAllText(\"%~f0\"); $sb = [scriptblock]::Create( ($text -split (':: PS' + '_SCRIPT'))[1] ); $res = $sb.Invoke('net-status', $null, $null); if ($null -eq $res) { $res = @() }; [System.IO.File]::WriteAllLines(\"%tempNetStatus%\", [string[]]$res, [System.Text.UTF8Encoding]::new($false))" 2>nul <nul
+if exist "%tempNetStatus%" (
+    for /f "usebackq tokens=1* delims==" %%a in ("%tempNetStatus%") do (
+        if "%%a"=="NetAdapter" set "netAdapter=%%b"
+        if "%%a"=="NetLink" set "netLink=%%b"
+        if "%%a"=="NetNicName" set "netNicName=%%b"
+        if "%%a"=="NetNicDriver" set "netNicDriver=%%b"
+        if "%%a"=="NetMac" set "netMac=%%b"
+        if "%%a"=="NetDhcp" (
+            if "%%b"=="Enabled" (set "netDhcp=%GREEN%Enabled%RESET%") else if "%%b"=="Static" (set "netDhcp=%CYAN%Static%RESET%") else (set "netDhcp=%GREY%%%b%RESET%")
+        )
+        if "%%a"=="NetIPv4" set "netIPv4=%%b"
+        if "%%a"=="NetGw" set "netGw=%%b"
+        if "%%a"=="NetGwHost" set "netGwHost=%%b"
+        if "%%a"=="NetDns" set "netDns=%%b"
+        if "%%a"=="NetUpDns" set "netUpDns=%%b"
+        if "%%a"=="NetIsp" set "netIsp=%%b"
+        if "%%a"=="NetIPv6" (
+            if "%%b"=="Global Active" (set "netIPv6=%CYAN%Global Active%RESET%") else if "%%b"=="Link-Local Only" (set "netIPv6=%GREY%Link-Local Only%RESET%") else (set "netIPv6=%GREY%%%b%RESET%")
+        )
+        if "%%a"=="NetPrioCode" set "netPrioCode=%%b"
+        if "%%a"=="NetPrioState" set "netPrioRaw=%%b"
+        if "%%a"=="NetInet" (
+            echo %%b | findstr /i "Reachable" >nul 2>&1
+            if !errorlevel! equ 0 (set "netInet=%GREEN%%%b%RESET%") else (set "netInet=%RED%%%b%RESET%")
+        )
+        if "%%a"=="NetDnsOk" (
+            if "%%b"=="OK" (set "netDnsOk=%GREEN%OK%RESET%") else (set "netDnsOk=%RED%%%b%RESET%")
+        )
+    )
+    del "%tempNetStatus%" >nul 2>&1
+)
+set "netGwDisplay=!netGw!"
+if defined netGwHost if not "!netGwHost!"=="" set "netGwDisplay=!netGw! ^(!netGwHost!^)"
+set "netUpstream=%GREY%Unavailable%RESET%"
+if defined netUpDns if not "!netUpDns!"=="" (
+    if defined netIsp if not "!netIsp!"=="" (
+        set "netUpstream=!netUpDns! %GREY%^(!netIsp!^)%RESET%"
+    ) else (
+        set "netUpstream=!netUpDns!"
+    )
+)
+if "!netPrioRaw!"=="IPv4" (
+    set "netPrio=%GREEN%IPv4 Preferred%RESET% %GREY%^(!netPrioCode!^)%RESET%"
+) else if "!netPrioRaw!"=="Default" (
+    set "netPrio=%YELLOW%IPv6 Preferred [Default]%RESET% %GREY%^(!netPrioCode!^)%RESET%"
+) else (
+    set "netPrio=%GREY%Default ^(!netPrioCode!^)%RESET%"
+)
+set "netStatusLoaded=1"
+exit /b 0
+
 :exitNetworkMenu
 ping -n 1 8.8.8.8 >nul 2>&1
 if %errorlevel% equ 0 (
@@ -3082,6 +3170,7 @@ if %errorlevel% equ 0 (
 ) else (
     set "isOnline=%RED%Offline%RESET%"
 )
+for %%v in (netStatusLoaded netAdapter netLink netNicName netNicDriver netMac netDhcp netIPv4 netGw netGwHost netGwDisplay netDns netUpDns netIsp netUpstream netIPv6 netPrio netPrioRaw netPrioCode netInet netDnsOk tempNetStatus) do set "%%v="
 goto :systemRepairMenu
 
 :winsockReset
@@ -3117,6 +3206,7 @@ if %err% equ 0 echo  %GREEN%Operation Completed: Winsock reset completed. A rest
 if %err% neq 0 echo  %RED%Operation Completed: Winsock reset failed (Code: %err%).%RESET%
 
 echo.
+set "netStatusLoaded="
 pause
 goto :networkRepairMenu
 
@@ -3153,6 +3243,7 @@ if %err% equ 0 echo  %GREEN%Operation Completed: TCP/IP reset completed. A resta
 if %err% neq 0 echo  %RED%Operation Completed: TCP/IP reset failed (Code: %err%).%RESET%
 
 echo.
+set "netStatusLoaded="
 pause
 goto :networkRepairMenu
 
@@ -3182,6 +3273,7 @@ if %err% equ 0 echo  %GREEN%Operation Completed: DNS cache flushed successfully.
 if %err% neq 0 echo  %RED%Operation Completed: DNS flush failed (Code: %err%).%RESET%
 
 echo.
+set "netStatusLoaded="
 pause
 goto :networkRepairMenu
 
@@ -3211,6 +3303,7 @@ if %err% equ 0 echo  %GREEN%Operation Completed: IP address renewal command exec
 if %err% neq 0 echo  %RED%Operation Completed: IP renewal failed (Code: %err%).%RESET%
 
 echo.
+set "netStatusLoaded="
 pause
 goto :networkRepairMenu
 
@@ -3263,8 +3356,106 @@ if "!netErr!"=="0" (
     echo %date% %time%: Cumulative network repairs finished with warnings. >> "%logFile%"
 )
 echo.
+set "netStatusLoaded="
 pause
 goto :networkRepairMenu
+
+:networkRoutingMenu
+call :getNetworkStatus
+cls
+echo %BLUE%================================================================================%RESET%
+echo   %PURPLE%IPv4 / IPv6 ROUTING PRIORITY ^(PREFIX POLICY^)%RESET%
+echo %BLUE%--- %CYAN%::: OVERVIEW :::%BLUE% -----------------------------------------------------------%RESET%
+echo   %WHITE%Many download servers ^(used by NVIDIA App, Steam, and app updaters^) default%RESET%
+echo   %WHITE%to IPv6 when available, which can be slow or throttled on some ISPs.%RESET%
+echo   %WHITE%Setting ::ffff:0:0/96 precedence to 60 ^(label 4^) puts IPv4 first while%RESET%
+echo   %WHITE%keeping IPv6 active as a fallback ^(no system restart required^).%RESET%
+echo %BLUE%--- %CYAN%::: CURRENT PREFIX POLICY :::%BLUE% ------------------------------------------------%RESET%
+echo   %GREY%IPv4-Mapped Prefix ^(::ffff:0:0/96^) :%RESET% !netPrio!
+echo   %GREY%IPv6 Connectivity                  :%RESET% !netIPv6!
+echo %BLUE%--- %CYAN%::: CHOOSE ACTION :::%BLUE% --------------------------------------------------------%RESET%
+echo   %PURPLE%[1]%RESET% %WHITE%Prioritize IPv4 over IPv6%RESET%    %GREY%- Set ::ffff:0:0/96 to 60 / Label 4%RESET%
+echo   %PURPLE%[2]%RESET% %WHITE%Restore Windows Default%RESET%      %GREY%- Set ::ffff:0:0/96 to 35 / Label 4%RESET%
+echo   %PURPLE%[3]%RESET% %WHITE%Inspect Prefix Policy Table%RESET%  %GREY%- netsh interface ipv6 show prefixpolicies%RESET%
+echo %BLUE%--------------------------------------------------------------------------------%RESET%
+echo   %PURPLE%[0]%RESET% %WHITE%Return to Network Recovery Menu ^([ENTER]^)%RESET%
+echo %BLUE%================================================================================%RESET%
+
+set "rtChoice="
+set /p "rtChoice= Selection: "
+if not defined rtChoice goto :networkRepairMenu
+set "rtChoice=!rtChoice: =!"
+if "!rtChoice!"=="" goto :networkRepairMenu
+if "!rtChoice!"=="0" goto :networkRepairMenu
+if "!rtChoice!"=="1" goto :setIPv4Priority
+if "!rtChoice!"=="2" goto :setIPv6Default
+if "!rtChoice!"=="3" goto :inspectPrefixPolicies
+goto :networkRoutingMenu
+
+:setIPv4Priority
+set "targetPrefixMode=ipv4"
+set "targetPrefixLabel=Prioritize IPv4 over IPv6 (60 / Label 4)"
+set "targetPrefixCmd=netsh interface ipv6 set prefixpolicy ::ffff:0:0/96 60 4"
+goto :applyPrefixPolicy
+
+:setIPv6Default
+set "targetPrefixMode=default"
+set "targetPrefixLabel=Restore Windows Default (35 / Label 4)"
+set "targetPrefixCmd=netsh interface ipv6 set prefixpolicy ::ffff:0:0/96 35 4"
+goto :applyPrefixPolicy
+
+:applyPrefixPolicy
+cls
+echo %BLUE%================================================================================%RESET%
+echo   %WHITE%APPLYING IPv4 / IPv6 PREFIX POLICY%RESET%
+echo %BLUE%================================================================================%RESET%
+echo.
+echo   %GREY%Action  :%RESET% %WHITE%!targetPrefixLabel!%RESET%
+echo   %GREY%Command :%RESET% %CYAN%!targetPrefixCmd!%RESET%
+if "!isAdminRaw!"=="No" (
+    echo   %GREY%Note    :%RESET% %YELLOW%A UAC prompt will request Administrator approval for netsh.%RESET%
+)
+echo.
+echo %BLUE%--------------------------------------------------------------------------------%RESET%
+echo.
+choice /c YN /n /m " Execute this prefix policy change now? [Y/N]: "
+if errorlevel 2 goto :networkRoutingMenu
+set /a sessRepairs+=1
+echo.
+echo %date% %time%: Running !targetPrefixCmd! >> "%logFile%"
+set "prefixResult=FAILED"
+for /f "delims=" %%r in ('powershell -NoProfile -ExecutionPolicy Bypass -Command "$text = [System.IO.File]::ReadAllText(\"%~f0\"); $sb = [scriptblock]::Create( ($text -split (':: PS' + '_SCRIPT'))[1] ); $sb.Invoke('net-prefix-set', '!targetPrefixMode!', $null)" 2^>nul ^<nul') do set "prefixResult=%%r"
+
+if "!prefixResult!"=="OK" (
+    echo  %GREEN%Operation Completed: Prefix policy updated successfully ^(no reboot required^).%RESET%
+    echo  %YELLOW%Reminder: Please restart any affected applications ^(e.g. NVIDIA App, browsers,%RESET%
+    echo  %YELLOW%or download clients^) so the new routing priority takes effect.%RESET%
+    echo %date% %time%: Prefix policy updated: !targetPrefixMode!. >> "%logFile%"
+    set "netStatusLoaded="
+) else if "!prefixResult!"=="CANCELLED" (
+    echo  %YELLOW%UAC elevation was cancelled. No changes were made.%RESET%
+    echo %date% %time%: Prefix policy change cancelled at UAC prompt. >> "%logFile%"
+) else (
+    echo  %RED%Operation Failed: Could not update prefix policy ^(!prefixResult!^).%RESET%
+    echo %date% %time%: Prefix policy update failed: !prefixResult!. >> "%logFile%"
+)
+echo.
+pause
+goto :networkRoutingMenu
+
+:inspectPrefixPolicies
+cls
+echo %BLUE%================================================================================%RESET%
+echo   %WHITE%FULL IPv6 PREFIX POLICY TABLE%RESET%
+echo %BLUE%================================================================================%RESET%
+echo.
+netsh interface ipv6 show prefixpolicies
+echo.
+echo %BLUE%--------------------------------------------------------------------------------%RESET%
+echo  %GREY%Higher precedence = higher priority. ::ffff:0:0/96 controls IPv4-mapped routing.%RESET%
+echo.
+pause
+goto :networkRoutingMenu
 
 :installWinget
 cls
@@ -4911,4 +5102,204 @@ elseif ($action -eq 'check-running-app') {
             Write-Host "      [WARN] Process '$matchedProc.exe' is currently running. If the update fails due to locked files, close '$appName' and retry." -ForegroundColor Yellow
         }
     } catch {}
+}
+elseif ($action -eq 'net-status') {
+    $prevNetEap = $ErrorActionPreference
+    $ErrorActionPreference = 'SilentlyContinue'
+    $nAdapter = 'Unknown'
+    $nLink = 'N/A'
+    $nNicName = 'Unknown'
+    $nNicDriver = 'Unknown'
+    $nMac = 'Unknown'
+    $nDhcp = 'Unknown'
+    $nIPv4 = 'None'
+    $nGw = 'None'
+    $nGwHost = ''
+    $nDns = 'None'
+    $nUpDns = ''
+    $nIsp = ''
+    $nIPv6 = 'Disabled'
+    $nPrioCode = 'Unknown'
+    $nPrioState = 'Unknown'
+    $nInet = 'Unreachable'
+    $nDnsOk = 'Failed'
+
+    try {
+        $ifaces = [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | Where-Object {
+            $_.OperationalStatus -eq [System.Net.NetworkInformation.OperationalStatus]::Up -and
+            $_.NetworkInterfaceType -ne [System.Net.NetworkInformation.NetworkInterfaceType]::Loopback -and
+            $_.NetworkInterfaceType -ne [System.Net.NetworkInformation.NetworkInterfaceType]::Tunnel
+        }
+        $primary = $null
+        foreach ($nic in $ifaces) {
+            $ipProps = $nic.GetIPProperties()
+            $hasGw = $ipProps.GatewayAddresses | Where-Object { $_.Address.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork -and $_.Address.ToString() -ne '0.0.0.0' } | Select-Object -First 1
+            if ($hasGw) { $primary = $nic; break }
+        }
+        if (-not $primary) {
+            foreach ($nic in $ifaces) {
+                $ipProps = $nic.GetIPProperties()
+                $hasV4 = $ipProps.UnicastAddresses | Where-Object { $_.Address.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork } | Select-Object -First 1
+                if ($hasV4) { $primary = $nic; break }
+            }
+        }
+        if ($primary) {
+            $nAdapter = $primary.Name
+            try {
+                $macRaw = $primary.GetPhysicalAddress().ToString()
+                if ($macRaw -and $macRaw.Length -eq 12) {
+                    $nMac = ($macRaw -replace '(.{2})(?=.)', '$1-').ToUpper()
+                } elseif ($macRaw) { $nMac = $macRaw }
+            } catch {}
+            if ($primary.Description) { $nNicName = $primary.Description }
+            try {
+                $nicGuid = $primary.Id
+                Get-ChildItem 'HKLM:\SYSTEM\ControlSet001\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}' -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -match '^\d{4}$' } | ForEach-Object {
+                    try {
+                        $np = Get-ItemProperty $_.PSPath -ErrorAction Stop
+                        if ($np -and $np.NetCfgInstanceId -eq $nicGuid) {
+                            if ($np.DriverDesc) { $nNicName = $np.DriverDesc }
+                            if ($np.DriverVersion) {
+                                $nNicDriver = if ($np.DriverDate) { "$($np.DriverVersion), $($np.DriverDate)" } else { $np.DriverVersion }
+                            }
+                        }
+                    } catch {}
+                }
+            } catch {}
+            $spd = [int64]$primary.Speed
+            if ($spd -ge 1000000000) {
+                $gbps = [math]::Round($spd / 1000000000.0, 1).ToString([System.Globalization.CultureInfo]::InvariantCulture)
+                $nLink = "$gbps Gbps"
+            } elseif ($spd -ge 1000000) {
+                $mbps = [math]::Round($spd / 1000000.0, 0).ToString([System.Globalization.CultureInfo]::InvariantCulture)
+                $nLink = "$mbps Mbps"
+            }
+            $ipProps = $primary.GetIPProperties()
+            try {
+                $v4Props = $ipProps.GetIPv4Properties()
+                if ($v4Props) { $nDhcp = if ($v4Props.IsDhcpEnabled) { 'Enabled' } else { 'Static' } }
+            } catch {}
+            $v4Addr = $ipProps.UnicastAddresses | Where-Object { $_.Address.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork } | Select-Object -First 1
+            if ($v4Addr) { $nIPv4 = $v4Addr.Address.ToString() }
+            $gwAddr = $ipProps.GatewayAddresses | Where-Object { $_.Address.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork -and $_.Address.ToString() -ne '0.0.0.0' } | Select-Object -First 1
+            if ($gwAddr) {
+                $nGw = $gwAddr.Address.ToString()
+                try {
+                    $gwEntry = [System.Net.Dns]::GetHostEntry($nGw)
+                    if ($gwEntry -and $gwEntry.HostName -and $gwEntry.HostName -ne $nGw) {
+                        $nGwHost = $gwEntry.HostName.TrimEnd('.')
+                    }
+                } catch {}
+            }
+            $dnsList = @($ipProps.DnsAddresses | ForEach-Object { $_.ToString() } | Where-Object { $_ -notmatch '^fec0:' } | Select-Object -First 2)
+            if ($dnsList.Count -gt 0) { $nDns = $dnsList -join ', ' }
+            $v6Global = $ipProps.UnicastAddresses | Where-Object {
+                $_.Address.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetworkV6 -and
+                -not $_.Address.IsIPv6LinkLocal -and
+                -not $_.Address.IsIPv6SiteLocal
+            } | Select-Object -First 1
+            $v6Any = $ipProps.UnicastAddresses | Where-Object { $_.Address.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetworkV6 } | Select-Object -First 1
+            if ($v6Global) { $nIPv6 = 'Global Active' }
+            elseif ($v6Any) { $nIPv6 = 'Link-Local Only' }
+            else { $nIPv6 = 'Disabled' }
+        }
+    } catch {}
+
+    try {
+        $ppOut = @(& netsh interface ipv6 show prefixpolicies 2>$null)
+        foreach ($ppLine in $ppOut) {
+            $pt = $ppLine.Trim()
+            if ($pt -match '^(\d+)\s+(\d+)\s+::ffff:0:0/96$') {
+                $prec = [int]$matches[1]
+                $lbl = [int]$matches[2]
+                $nPrioCode = "$prec / Label $lbl"
+                $nPrioState = if ($prec -ge 50) { 'IPv4' } else { 'Default' }
+                break
+            }
+        }
+    } catch {}
+
+    try {
+        $pinger = New-Object System.Net.NetworkInformation.Ping
+        $reply = $pinger.Send('1.1.1.1', 500)
+        if ($reply -and $reply.Status -eq [System.Net.NetworkInformation.IPStatus]::Success) {
+            $nInet = "Reachable ($($reply.RoundtripTime) ms)"
+        }
+    } catch {}
+    try {
+        $addrs = [System.Net.Dns]::GetHostAddresses('one.one.one.one')
+        if ($addrs -and $addrs.Count -gt 0) { $nDnsOk = 'OK' }
+    } catch {}
+    if ($nDnsOk -eq 'OK') {
+        try {
+            $txtRecs = Resolve-DnsName -Name 'whoami.ds.akahelp.net' -Type TXT -DnsOnly -ErrorAction Stop
+            foreach ($rec in $txtRecs) {
+                foreach ($s in $rec.Strings) {
+                    if ($s -match '^\d{1,3}(\.\d{1,3}){3}$' -or $s -match '^[0-9a-fA-F:]+:[0-9a-fA-F:]+$') {
+                        $nUpDns = $s
+                        break
+                    }
+                }
+                if ($nUpDns) { break }
+            }
+        } catch {}
+        if ($nUpDns) {
+            try {
+                [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+                $ipInfo = Invoke-RestMethod -Uri "https://ipinfo.io/$nUpDns/json" -TimeoutSec 2 -ErrorAction Stop
+                if ($ipInfo) {
+                    $orgPart = if ($ipInfo.org) { ($ipInfo.org -replace '^AS\d+\s+', '').Trim() } else { '' }
+                    $ccPart = if ($ipInfo.country) { $ipInfo.country.Trim() } else { '' }
+                    if ($orgPart -and $ccPart) { $nIsp = "$orgPart, $ccPart" }
+                    elseif ($orgPart) { $nIsp = $orgPart }
+                    elseif ($ccPart) { $nIsp = $ccPart }
+                }
+            } catch {}
+        }
+    }
+
+    Write-Output ('NetAdapter=' + $nAdapter)
+    Write-Output ('NetLink=' + $nLink)
+    Write-Output ('NetNicName=' + $nNicName)
+    Write-Output ('NetNicDriver=' + $nNicDriver)
+    Write-Output ('NetMac=' + $nMac)
+    Write-Output ('NetDhcp=' + $nDhcp)
+    Write-Output ('NetIPv4=' + $nIPv4)
+    Write-Output ('NetGw=' + $nGw)
+    Write-Output ('NetGwHost=' + $nGwHost)
+    Write-Output ('NetDns=' + $nDns)
+    Write-Output ('NetUpDns=' + $nUpDns)
+    Write-Output ('NetIsp=' + $nIsp)
+    Write-Output ('NetIPv6=' + $nIPv6)
+    Write-Output ('NetPrioCode=' + $nPrioCode)
+    Write-Output ('NetPrioState=' + $nPrioState)
+    Write-Output ('NetInet=' + $nInet)
+    Write-Output ('NetDnsOk=' + $nDnsOk)
+    $ErrorActionPreference = $prevNetEap
+}
+elseif ($action -eq 'net-prefix-set') {
+    $precVal = if ($query -eq 'ipv4') { '60' } else { '35' }
+    $netshVerb = 'set'
+    try {
+        $ppCheck = @(& netsh interface ipv6 show prefixpolicies 2>$null)
+        $hasMapped = $false
+        foreach ($l in $ppCheck) {
+            if ($l.Trim() -match '^\d+\s+\d+\s+::ffff:0:0/96$') { $hasMapped = $true; break }
+        }
+        if (-not $hasMapped) { $netshVerb = 'add' }
+    } catch {}
+    $argStr = "interface ipv6 $netshVerb prefixpolicy ::ffff:0:0/96 $precVal 4"
+    try {
+        if ($isAdmin) {
+            & netsh interface ipv6 $netshVerb prefixpolicy ::ffff:0:0/96 $precVal 4 2>$null | Out-Null
+            if ($LASTEXITCODE -eq 0) { Write-Output 'OK' } else { Write-Output "ExitCode:$LASTEXITCODE" }
+        } else {
+            $proc = Start-Process -FilePath 'netsh.exe' -ArgumentList $argStr -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop
+            if ($proc -and $proc.ExitCode -eq 0) { Write-Output 'OK' } else { Write-Output "ExitCode:$($proc.ExitCode)" }
+        }
+    } catch [System.ComponentModel.Win32Exception] {
+        if ($_.Exception.NativeErrorCode -eq 1223) { Write-Output 'CANCELLED' } else { Write-Output "Error:$($_.Exception.NativeErrorCode)" }
+    } catch {
+        Write-Output "Error:$($_.Exception.Message)"
+    }
 }
