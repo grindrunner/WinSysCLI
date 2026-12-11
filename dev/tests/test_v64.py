@@ -26,9 +26,9 @@ def test_v64_enhancements():
     batch_part, ps_part = content.split(":: PS_SCRIPT", 1)
 
     # 2. Version checks
-    assert ":: Version: 6.4" in batch_part, "Missing :: Version: 6.4"
-    assert 'set "appVersion=6.4"' in batch_part, 'Missing set "appVersion=6.4"'
-    print("[PASS] Version 6.4 declared in header and appVersion variable.")
+    assert ":: Version: 6.4.1" in batch_part, "Missing :: Version: 6.4.1"
+    assert 'set "appVersion=6.4.1"' in batch_part, 'Missing set "appVersion=6.4.1"'
+    print("[PASS] Version 6.4.1 declared in header and appVersion variable.")
 
     # 3. BOM-Free UTF-8 in all WriteAllLines / WriteAllText / ReadAllLines calls
     writeall_lines = [line for line in content.splitlines() if "WriteAll" in line or "ReadAllLines" in line]
@@ -216,6 +216,7 @@ def test_v64_enhancements():
     assert 'if "!choice!"=="4" goto :windowsUpdateFlow' in main_block, "Missing [4] Windows Update shortcut in :mainMenu"
     assert 'if /i "!choice!"=="L" goto :maintenanceMenu' in main_block, "Missing [L] WinSysCLI Logs and Export Tools in :mainMenu"
     assert "WINSYSCLI LOGS AND EXPORT TOOLS" in batch_part, "Missing renamed WINSYSCLI LOGS AND EXPORT TOOLS menu"
+    assert "NetPubIp=" in ps_part and "NetPubLoc=" in ps_part, "Missing Public IP and location telemetry in net-status"
     print("[PASS] v6.4 Network Telemetry, IPv4/IPv6 Routing Priority [6], targeted UAC, [4] Windows Update, and [L] Logs/Export verified.")
 
     print("\nALL V6.4 VERIFICATION CHECKS PASSED!")

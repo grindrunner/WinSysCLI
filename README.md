@@ -31,7 +31,7 @@ Most Windows users have to dig through Settings, BIOS menus, or install third-pa
 
 ### Supporting Maintenance, Network, and Repair Tools
 * **Windows Update and Logs/Export:** Launch Windows Update directly from the Main Menu, view or purge the activity log, and export or import your installed software list.
-* **Network Telemetry and IPv4/IPv6 Priority:** Inspect active adapter/driver/MAC, gateway router, upstream DNS/ISP, and connectivity status, or prioritize IPv4 over IPv6 (`::ffff:0:0/96`) to fix throttled IPv6 download speeds without a reboot.
+* **Network Telemetry and IPv4/IPv6 Priority:** Inspect active adapter/driver/MAC, gateway router, public IP and location (city, region, country), upstream DNS/ISP, and connectivity status, or prioritize IPv4 over IPv6 (`::ffff:0:0/96`) to fix throttled IPv6 download speeds without a reboot.
 * **System Repair Utilities:** Guided Windows repair tools (SFC, DISM, CHKDSK, Winsock/TCP-IP reset, and more) with command previews before execution.
 
 ---
@@ -73,6 +73,6 @@ cd WinSysCLI
 
 ## Project Info
 
-* **Version:** `6.4`
+* **Version:** `6.4.1`
 * **Script:** [winsyscli.bat](winsyscli.bat)
 * **Tests and Helpers:** [dev/](dev/) (`python dev/tests/test_labels.py` and `python dev/tests/test_v64.py`)

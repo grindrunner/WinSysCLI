@@ -12,14 +12,14 @@ set "PATH=%PATH%;%LOCALAPPDATA%\Microsoft\WindowsApps;%USERPROFILE%\AppData\Loca
 :: Script: winsyscli.bat
 :: Description: Windows maintenance tool for system info, package management, and system repair.
 :: Author: Helge Grindbakken
-:: Version: 6.4
+:: Version: 6.4.1
 :: =============================================================================
 
 :: Log file and environment defaults
 if not defined SystemDrive set "SystemDrive=C:"
 if not defined SystemRoot set "SystemRoot=C:\Windows"
 set "logFile=%~dp0%COMPUTERNAME%_update_log.txt"
-set "appVersion=6.4"
+set "appVersion=6.4.1"
 title WinSysCLI - Windows Package Updater and System Maintenance Tool v%appVersion%
 set "includeUserScopeAdmin=0"
 set "includeUnknownVer=0"
@@ -3058,6 +3058,7 @@ echo %BLUE%--- %CYAN%::: NETWORK STATUS :::%BLUE% ------------------------------
 echo   %GREY%Adapter  :%RESET% %WHITE%!netAdapter!%RESET% ^(!netLink!^)  %GREY%^|%RESET%  %GREY%DHCP:%RESET% !netDhcp!  %GREY%^|%RESET%  %GREY%MAC:%RESET% %WHITE%!netMac!%RESET%
 echo   %GREY%NIC Card :%RESET% %WHITE%!netNicName!%RESET% ^(%GREY%Driver:%RESET% %WHITE%!netNicDriver!%RESET%^)
 echo   %GREY%IPv4     :%RESET% %WHITE%!netIPv4!%RESET%  %GREY%^|%RESET%  %GREY%Gateway:%RESET% %WHITE%!netGwDisplay!%RESET%
+echo   %GREY%Public   :%RESET% %WHITE%!netPublic!%RESET%
 echo   %GREY%DNS      :%RESET% %WHITE%!netDns!%RESET%  %GREY%^|%RESET%  %GREY%Upstream:%RESET% %WHITE%!netUpstream!%RESET%
 echo   %GREY%IPv6     :%RESET% !netIPv6!  %GREY%^|%RESET%  %GREY%Routing:%RESET% !netPrio!
 echo   %GREY%Status   :%RESET% %GREY%Internet:%RESET% !netInet!  %GREY%^|%RESET%  %GREY%DNS:%RESET% !netDnsOk!
@@ -3100,6 +3101,9 @@ set "netIPv4=None"
 set "netGw=None"
 set "netGwHost="
 set "netGwDisplay=None"
+set "netPubIp="
+set "netPubLoc="
+set "netPublic=%GREY%Unavailable%RESET%"
 set "netDns=None"
 set "netUpDns="
 set "netIsp="
@@ -3125,6 +3129,8 @@ if exist "%tempNetStatus%" (
         if "%%a"=="NetIPv4" set "netIPv4=%%b"
         if "%%a"=="NetGw" set "netGw=%%b"
         if "%%a"=="NetGwHost" set "netGwHost=%%b"
+        if "%%a"=="NetPubIp" set "netPubIp=%%b"
+        if "%%a"=="NetPubLoc" set "netPubLoc=%%b"
         if "%%a"=="NetDns" set "netDns=%%b"
         if "%%a"=="NetUpDns" set "netUpDns=%%b"
         if "%%a"=="NetIsp" set "netIsp=%%b"
@@ -3145,6 +3151,13 @@ if exist "%tempNetStatus%" (
 )
 set "netGwDisplay=!netGw!"
 if defined netGwHost if not "!netGwHost!"=="" set "netGwDisplay=!netGw! ^(!netGwHost!^)"
+if defined netPubIp if not "!netPubIp!"=="" (
+    if defined netPubLoc if not "!netPubLoc!"=="" (
+        set "netPublic=!netPubIp! %GREY%^(!netPubLoc!^)%RESET%"
+    ) else (
+        set "netPublic=!netPubIp!"
+    )
+)
 set "netUpstream=%GREY%Unavailable%RESET%"
 if defined netUpDns if not "!netUpDns!"=="" (
     if defined netIsp if not "!netIsp!"=="" (
@@ -3170,7 +3183,7 @@ if %errorlevel% equ 0 (
 ) else (
     set "isOnline=%RED%Offline%RESET%"
 )
-for %%v in (netStatusLoaded netAdapter netLink netNicName netNicDriver netMac netDhcp netIPv4 netGw netGwHost netGwDisplay netDns netUpDns netIsp netUpstream netIPv6 netPrio netPrioRaw netPrioCode netInet netDnsOk tempNetStatus) do set "%%v="
+for %%v in (netStatusLoaded netAdapter netLink netNicName netNicDriver netMac netDhcp netIPv4 netGw netGwHost netGwDisplay netPubIp netPubLoc netPublic netDns netUpDns netIsp netUpstream netIPv6 netPrio netPrioRaw netPrioCode netInet netDnsOk tempNetStatus) do set "%%v="
 goto :systemRepairMenu
 
 :winsockReset
@@ -5115,6 +5128,8 @@ elseif ($action -eq 'net-status') {
     $nIPv4 = 'None'
     $nGw = 'None'
     $nGwHost = ''
+    $nPubIp = ''
+    $nPubLoc = ''
     $nDns = 'None'
     $nUpDns = ''
     $nIsp = ''
@@ -5232,6 +5247,18 @@ elseif ($action -eq 'net-status') {
     } catch {}
     if ($nDnsOk -eq 'OK') {
         try {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            $pubInfo = Invoke-RestMethod -Uri "https://ipinfo.io/json" -TimeoutSec 2 -ErrorAction Stop
+            if ($pubInfo) {
+                if ($pubInfo.ip) { $nPubIp = $pubInfo.ip.Trim() }
+                $locParts = @()
+                if ($pubInfo.city) { $locParts += $pubInfo.city.Trim() }
+                if ($pubInfo.region) { $locParts += $pubInfo.region.Trim() }
+                if ($pubInfo.country) { $locParts += $pubInfo.country.Trim() }
+                if ($locParts.Count -gt 0) { $nPubLoc = $locParts -join ', ' }
+            }
+        } catch {}
+        try {
             $txtRecs = Resolve-DnsName -Name 'whoami.ds.akahelp.net' -Type TXT -DnsOnly -ErrorAction Stop
             foreach ($rec in $txtRecs) {
                 foreach ($s in $rec.Strings) {
@@ -5267,6 +5294,8 @@ elseif ($action -eq 'net-status') {
     Write-Output ('NetIPv4=' + $nIPv4)
     Write-Output ('NetGw=' + $nGw)
     Write-Output ('NetGwHost=' + $nGwHost)
+    Write-Output ('NetPubIp=' + $nPubIp)
+    Write-Output ('NetPubLoc=' + $nPubLoc)
     Write-Output ('NetDns=' + $nDns)
     Write-Output ('NetUpDns=' + $nUpDns)
     Write-Output ('NetIsp=' + $nIsp)
